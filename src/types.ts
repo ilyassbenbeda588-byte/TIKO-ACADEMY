@@ -19,8 +19,20 @@ export interface UserSettings {
   language: 'en' | 'ar';
 }
 
+export interface Challenge {
+  id: string;
+  title: string;
+  description: string;
+  difficulty: Level;
+  points: number;
+  testCase: string;
+  solution: string;
+}
+
 export interface UserProgress {
   completedLessons: string[];
+  completedChallenges: string[];
+  points: number;
   streak: number;
   lastActivityDate: string | null;
   settings: UserSettings;

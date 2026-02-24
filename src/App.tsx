@@ -14,29 +14,37 @@ import {
   Settings,
   Moon,
   Sun,
-  Languages
+  Languages,
+  Zap,
+  Star,
+  Award
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { motion, AnimatePresence } from 'motion/react';
-import { COURSES, UI_STRINGS } from './constants';
-import { Course, Lesson, UserProgress, UserSettings } from './types';
+import { COURSES, UI_STRINGS, CHALLENGES, LEVEL_CONFIG } from './constants';
+import { Course, Lesson, UserProgress, UserSettings, Challenge } from './types';
 import { cn } from './utils';
 
 export default function App() {
   const [activeCourse, setActiveCourse] = useState<Course>(COURSES[0]);
   const [activeLesson, setActiveLesson] = useState<Lesson>(COURSES[0].lessons[0]);
+  const [activeView, setActiveView] = useState<'lessons' | 'challenges'>('lessons');
   const [progress, setProgress] = useState<UserProgress>(() => {
     const saved = localStorage.getItem('tiko_progress');
     if (saved) {
       const parsed = JSON.parse(saved);
-      // Migration: ensure settings exist
+      // Migration: ensure new fields exist
       if (!parsed.settings) {
         parsed.settings = { theme: 'light', language: 'en' };
       }
+      if (parsed.points === undefined) parsed.points = 0;
+      if (!parsed.completedChallenges) parsed.completedChallenges = [];
       return parsed;
     }
     return { 
       completedLessons: [], 
+      completedChallenges: [],
+      points: 0,
       streak: 0, 
       lastActivityDate: null,
       settings: { theme: 'light', language: 'en' }
@@ -92,13 +100,33 @@ export default function App() {
         completedLessons: isNewCompletion 
           ? [...prev.completedLessons, lessonId] 
           : prev.completedLessons,
+        points: isNewCompletion ? prev.points + 10 : prev.points,
         streak: isNewDay ? prev.streak + 1 : prev.streak,
         lastActivityDate: today
       };
     });
   };
 
+  const completeChallenge = (challengeId: string, points: number) => {
+    setProgress(prev => {
+      if (prev.completedChallenges.includes(challengeId)) return prev;
+      return {
+        ...prev,
+        completedChallenges: [...prev.completedChallenges, challengeId],
+        points: prev.points + points,
+      };
+    });
+  };
+
+  const getCurrentLevel = () => {
+    const config = [...LEVEL_CONFIG].reverse().find(c => progress.points >= c.minPoints);
+    return config || LEVEL_CONFIG[0];
+  };
+
   const isLessonCompleted = (lessonId: string) => progress.completedLessons.includes(lessonId);
+  const isChallengeSolved = (challengeId: string) => progress.completedChallenges.includes(challengeId);
+
+  const currentLevelInfo = getCurrentLevel();
 
   return (
     <div className={cn(
@@ -145,7 +173,35 @@ export default function App() {
                 />
               </div>
 
-              <div className="space-y-8">
+              <div className="mb-8 space-y-1">
+                <button
+                  onClick={() => setActiveView('lessons')}
+                  className={cn(
+                    "w-full text-left px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2",
+                    activeView === 'lessons' 
+                      ? (progress.settings.theme === 'dark' ? "bg-[#F5F5F0] text-[#141414]" : "bg-[#141414] text-white")
+                      : "hover:bg-black/5 dark:hover:bg-white/5"
+                  )}
+                >
+                  <BookOpen className="w-4 h-4 opacity-60" />
+                  {isRTL ? 'الدروس' : 'Lessons'}
+                </button>
+                <button
+                  onClick={() => setActiveView('challenges')}
+                  className={cn(
+                    "w-full text-left px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2",
+                    activeView === 'challenges' 
+                      ? (progress.settings.theme === 'dark' ? "bg-[#F5F5F0] text-[#141414]" : "bg-[#141414] text-white")
+                      : "hover:bg-black/5 dark:hover:bg-white/5"
+                  )}
+                >
+                  <Zap className="w-4 h-4 opacity-60" />
+                  {t.challenges}
+                </button>
+              </div>
+
+              {activeView === 'lessons' && (
+                <div className="space-y-8">
                 {['Beginner', 'Intermediate', 'Advanced'].map((level) => (
                   <div key={level}>
                     <h3 className="px-4 text-[10px] uppercase tracking-widest font-semibold opacity-40 mb-3">
@@ -213,6 +269,7 @@ export default function App() {
                   </div>
                 ))}
               </div>
+              )}
             </div>
           </motion.aside>
         )}
@@ -239,6 +296,16 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-6">
+            <div className="hidden md:flex items-center gap-4">
+              <div className="flex flex-col items-end">
+                <span className="text-[10px] uppercase tracking-widest font-bold opacity-40">{t.level} {currentLevelInfo.level}</span>
+                <span className="text-xs font-bold">{currentLevelInfo.rank}</span>
+              </div>
+              <div className="flex items-center gap-2 bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20">
+                <Star className="w-4 h-4 text-emerald-500 fill-emerald-500" />
+                <span className="text-sm font-bold text-emerald-500">{progress.points} {t.points}</span>
+              </div>
+            </div>
             <div className="flex items-center gap-2 bg-orange-500/10 px-3 py-1.5 rounded-full border border-orange-500/20">
               <Flame className="w-4 h-4 text-orange-500 fill-orange-500" />
               <span className="text-sm font-bold text-orange-500">{progress.streak} {t.streak}</span>
@@ -255,87 +322,161 @@ export default function App() {
         {/* Content Area */}
         <div className="flex-1 overflow-y-auto p-8 lg:p-12">
           <div className="max-w-3xl mx-auto">
-            <motion.div
-              key={activeLesson.id}
-              initial={{ y: 20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.4 }}
-            >
-              <div className="mb-8">
-                <h2 className="text-4xl font-bold tracking-tight mb-4">{activeLesson.title}</h2>
-                <div className={cn(
-                  "h-1 w-20 rounded-full",
-                  progress.settings.theme === 'dark' ? "bg-[#F5F5F0]" : "bg-[#141414]"
-                )} />
-              </div>
-
-              <div className={cn(
-                "prose max-w-none mb-12",
-                progress.settings.theme === 'dark' ? "prose-invert" : "prose-slate"
-              )}>
-                <div className="text-lg leading-relaxed opacity-80 space-y-6">
-                  <Markdown>{activeLesson.content}</Markdown>
-                </div>
-              </div>
-
-              {activeLesson.codeSnippet && (
-                <div className="mb-12">
+            {activeView === 'lessons' ? (
+              <motion.div
+                key={activeLesson.id}
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.4 }}
+              >
+                <div className="mb-8">
+                  <h2 className="text-4xl font-bold tracking-tight mb-4">{activeLesson.title}</h2>
                   <div className={cn(
-                    "rounded-2xl overflow-hidden shadow-2xl",
-                    progress.settings.theme === 'dark' ? "bg-white/5" : "bg-[#141414]"
-                  )}>
-                    <div className={cn(
-                      "px-4 py-2 border-b flex items-center justify-between",
-                      progress.settings.theme === 'dark' ? "bg-white/5 border-white/10" : "bg-[#141414] border-white/10"
-                    )}>
-                      <div className="flex gap-1.5">
-                        <div className="w-2.5 h-2.5 rounded-full bg-red-500/40" />
-                        <div className="w-2.5 h-2.5 rounded-full bg-amber-500/40" />
-                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/40" />
-                      </div>
-                      <span className="text-[10px] text-white/40 font-mono uppercase tracking-widest">{t.python}</span>
-                    </div>
-                    <div className="p-6 overflow-x-auto">
-                      <pre className="font-mono text-sm text-emerald-400">
-                        <code>{activeLesson.codeSnippet}</code>
-                      </pre>
-                    </div>
-                  </div>
-                  <p className="mt-3 text-xs opacity-40 font-medium italic text-center">
-                    {t.runLocal}
-                  </p>
+                    "h-1 w-20 rounded-full",
+                    progress.settings.theme === 'dark' ? "bg-[#F5F5F0]" : "bg-[#141414]"
+                  )} />
                 </div>
-              )}
 
-              <div className={cn(
-                "flex items-center justify-between pt-8 border-t",
-                progress.settings.theme === 'dark' ? "border-white/10" : "border-[#141414]/10"
-              )}>
-                <button 
-                  className="px-6 py-3 rounded-xl border border-[#141414]/10 dark:border-white/10 font-medium text-sm hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                >
-                  {t.previous}
-                </button>
-                <button 
-                  onClick={() => completeLesson(activeLesson.id)}
-                  className={cn(
-                    "px-8 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2",
-                    isLessonCompleted(activeLesson.id) 
-                      ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/20" 
-                      : (progress.settings.theme === 'dark' ? "bg-[#F5F5F0] text-[#141414]" : "bg-[#141414] text-white hover:scale-105 active:scale-95")
-                  )}
-                >
-                  {isLessonCompleted(activeLesson.id) ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      {t.completed}
-                    </>
-                  ) : (
-                    t.markComplete
-                  )}
-                </button>
-              </div>
-            </motion.div>
+                <div className={cn(
+                  "prose max-w-none mb-12",
+                  progress.settings.theme === 'dark' ? "prose-invert" : "prose-slate"
+                )}>
+                  <div className="text-lg leading-relaxed opacity-80 space-y-6">
+                    <Markdown>{activeLesson.content}</Markdown>
+                  </div>
+                </div>
+
+                {activeLesson.codeSnippet && (
+                  <div className="mb-12">
+                    <div className={cn(
+                      "rounded-2xl overflow-hidden shadow-2xl",
+                      progress.settings.theme === 'dark' ? "bg-white/5" : "bg-[#141414]"
+                    )}>
+                      <div className={cn(
+                        "px-4 py-2 border-b flex items-center justify-between",
+                        progress.settings.theme === 'dark' ? "bg-white/5 border-white/10" : "bg-[#141414] border-white/10"
+                      )}>
+                        <div className="flex gap-1.5">
+                          <div className="w-2.5 h-2.5 rounded-full bg-red-500/40" />
+                          <div className="w-2.5 h-2.5 rounded-full bg-amber-500/40" />
+                          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/40" />
+                        </div>
+                        <span className="text-[10px] text-white/40 font-mono uppercase tracking-widest">{t.python}</span>
+                      </div>
+                      <div className="p-6 overflow-x-auto">
+                        <pre className="font-mono text-sm text-emerald-400">
+                          <code>{activeLesson.codeSnippet}</code>
+                        </pre>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-xs opacity-40 font-medium italic text-center">
+                      {t.runLocal}
+                    </p>
+                  </div>
+                )}
+
+                <div className={cn(
+                  "flex items-center justify-between pt-8 border-t",
+                  progress.settings.theme === 'dark' ? "border-white/10" : "border-[#141414]/10"
+                )}>
+                  <button 
+                    className="px-6 py-3 rounded-xl border border-[#141414]/10 dark:border-white/10 font-medium text-sm hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                  >
+                    {t.previous}
+                  </button>
+                  <button 
+                    onClick={() => completeLesson(activeLesson.id)}
+                    className={cn(
+                      "px-8 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2",
+                      isLessonCompleted(activeLesson.id) 
+                        ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/20" 
+                        : (progress.settings.theme === 'dark' ? "bg-[#F5F5F0] text-[#141414]" : "bg-[#141414] text-white hover:scale-105 active:scale-95")
+                    )}
+                  >
+                    {isLessonCompleted(activeLesson.id) ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4" />
+                        {t.completed}
+                      </>
+                    ) : (
+                      t.markComplete
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                className="space-y-8"
+              >
+                <div className="mb-8">
+                  <h2 className="text-4xl font-bold tracking-tight mb-4">{t.challenges}</h2>
+                  <p className="opacity-60">{isRTL ? 'اختبر مهاراتك في البرمجة مع هذه التحديات.' : 'Test your coding skills with these challenges.'}</p>
+                </div>
+
+                <div className="grid gap-6">
+                  {CHALLENGES.map(challenge => (
+                    <div 
+                      key={challenge.id}
+                      className={cn(
+                        "p-6 rounded-3xl border transition-all",
+                        progress.settings.theme === 'dark' ? "bg-white/5 border-white/10" : "bg-white border-[#141414]/10 shadow-sm"
+                      )}
+                    >
+                      <div className="flex items-start justify-between mb-4">
+                        <div>
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className={cn(
+                              "text-[10px] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full",
+                              challenge.difficulty === 'Beginner' ? "bg-emerald-500/10 text-emerald-500" :
+                              challenge.difficulty === 'Intermediate' ? "bg-orange-500/10 text-orange-500" :
+                              "bg-red-500/10 text-red-500"
+                            )}>
+                              {t[challenge.difficulty.toLowerCase() as keyof typeof t]}
+                            </span>
+                            {isChallengeSolved(challenge.id) && (
+                              <span className="flex items-center gap-1 text-[10px] uppercase tracking-widest font-bold text-emerald-500">
+                                <CheckCircle2 className="w-3 h-3" />
+                                {t.solved}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="text-xl font-bold">{challenge.title}</h3>
+                        </div>
+                        <div className="flex items-center gap-1 text-emerald-500 font-bold">
+                          <Star className="w-4 h-4 fill-emerald-500" />
+                          <span>+{challenge.points}</span>
+                        </div>
+                      </div>
+                      
+                      <p className="text-sm opacity-60 mb-6 leading-relaxed">{challenge.description}</p>
+                      
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4 text-xs opacity-40 font-medium">
+                          <div className="flex items-center gap-1">
+                            <Code className="w-3 h-3" />
+                            <span>{challenge.testCase}</span>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => completeChallenge(challenge.id, challenge.points)}
+                          disabled={isChallengeSolved(challenge.id)}
+                          className={cn(
+                            "px-6 py-2 rounded-xl text-sm font-bold transition-all",
+                            isChallengeSolved(challenge.id)
+                              ? "bg-emerald-500/10 text-emerald-500 cursor-default"
+                              : (progress.settings.theme === 'dark' ? "bg-[#F5F5F0] text-[#141414]" : "bg-[#141414] text-white hover:scale-105")
+                          )}
+                        >
+                          {isChallengeSolved(challenge.id) ? t.solved : t.solve}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+            )}
           </div>
         </div>
       </main>

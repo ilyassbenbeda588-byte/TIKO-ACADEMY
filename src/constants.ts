@@ -20,7 +20,17 @@ export const UI_STRINGS = {
     arabic: 'Arabic',
     close: 'Close',
     python: 'python',
-    runLocal: 'Try running this code in your local Python environment.'
+    runLocal: 'Try running this code in your local Python environment.',
+    challenges: 'Challenges',
+    points: 'Points',
+    level: 'Level',
+    solve: 'Solve Challenge',
+    solved: 'Solved',
+    difficulty: 'Difficulty',
+    reward: 'Reward',
+    rank: 'Rank',
+    noChallenges: 'No challenges found.',
+    backToLessons: 'Back to Lessons'
   },
   ar: {
     appName: 'تيكو أكاديمي',
@@ -41,9 +51,67 @@ export const UI_STRINGS = {
     arabic: 'العربية',
     close: 'إغلاق',
     python: 'بايثون',
-    runLocal: 'جرب تشغيل هذا الكود في بيئة بايثون المحلية الخاصة بك.'
+    runLocal: 'جرب تشغيل هذا الكود في بيئة بايثون المحلية الخاصة بك.',
+    challenges: 'التحديات',
+    points: 'النقاط',
+    level: 'المستوى',
+    solve: 'حل التحدي',
+    solved: 'تم الحل',
+    difficulty: 'الصعوبة',
+    reward: 'المكافأة',
+    rank: 'الرتبة',
+    noChallenges: 'لم يتم العثور على تحديات.',
+    backToLessons: 'العودة إلى الدروس'
   }
 };
+
+export const LEVEL_CONFIG = [
+  { level: 1, minPoints: 0, rank: 'Novice' },
+  { level: 2, minPoints: 100, rank: 'Apprentice' },
+  { level: 3, minPoints: 300, rank: 'Coder' },
+  { level: 4, minPoints: 600, rank: 'Developer' },
+  { level: 5, minPoints: 1000, rank: 'Master' },
+  { level: 6, minPoints: 2000, rank: 'Grandmaster' },
+];
+
+export const CHALLENGES = [
+  {
+    id: 'sum-two',
+    title: 'Sum of Two Numbers',
+    description: 'Write a function `add(a, b)` that returns the sum of two numbers.',
+    difficulty: 'Beginner',
+    points: 20,
+    testCase: 'add(5, 3)',
+    solution: 'def add(a, b):\n    return a + b'
+  },
+  {
+    id: 'reverse-string',
+    title: 'Reverse a String',
+    description: 'Write a function `reverse_str(s)` that returns the reversed version of the input string.',
+    difficulty: 'Beginner',
+    points: 30,
+    testCase: 'reverse_str("hello")',
+    solution: 'def reverse_str(s):\n    return s[::-1]'
+  },
+  {
+    id: 'is-prime',
+    title: 'Check Prime Number',
+    description: 'Write a function `is_prime(n)` that returns `True` if a number is prime, and `False` otherwise.',
+    difficulty: 'Intermediate',
+    points: 50,
+    testCase: 'is_prime(17)',
+    solution: 'def is_prime(n):\n    if n < 2: return False\n    for i in range(2, int(n**0.5) + 1):\n        if n % i == 0: return False\n    return True'
+  },
+  {
+    id: 'fibonacci',
+    title: 'Fibonacci Sequence',
+    description: 'Write a function `fib(n)` that returns the n-th Fibonacci number.',
+    difficulty: 'Intermediate',
+    points: 60,
+    testCase: 'fib(10)',
+    solution: 'def fib(n):\n    if n <= 1: return n\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a'
+  }
+];
 
 export const COURSES: Course[] = [
   {
